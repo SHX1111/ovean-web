@@ -1,0 +1,39 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>위치기반서비스 이용약관 · 오빈(OVEAN)</title><link rel="icon" href="icon.png"><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>*{box-sizing:border-box}body{margin:0;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#1d2430;background:#faf6ef;line-height:1.7;word-break:keep-all}
+header{background:#002a56;color:#fff;padding:28px 20px 22px}header .w{max-width:760px;margin:0 auto;display:flex;gap:14px;align-items:center}
+header img{width:44px;height:44px;border-radius:11px}header b{font-size:22px;letter-spacing:.02em}header small{display:block;color:#c8d6e8;font-size:13px}
+nav{background:#fff;border-bottom:1px solid #eadfcd;overflow-x:auto;white-space:nowrap}nav .w{max-width:760px;margin:0 auto;padding:0 12px}
+nav a{display:inline-block;padding:13px 10px;color:#5b6472;text-decoration:none;font-size:14px;border-bottom:2px solid transparent}nav a.on{color:#002a56;font-weight:700;border-color:#002a56}
+main{max-width:760px;margin:0 auto;padding:28px 20px 60px}h1{font-size:26px;margin:0 0 18px;color:#002a56}h2{font-size:17px;margin:28px 0 6px;color:#002a56}
+p,li{font-size:15px}ul{padding-left:20px;margin:6px 0}.since{color:#7a828e;font-size:13px;margin-top:30px}
+.card{background:#fff;border:1px solid #eadfcd;border-radius:14px;padding:18px 20px;margin:14px 0}.card h2{margin-top:0}
+ol li{margin:4px 0}a{color:#002a56}footer{max-width:760px;margin:0 auto;padding:0 20px 40px;color:#7a828e;font-size:12px}</style></head><body>
+<header><div class="w"><img src="icon.png" alt=""><div><b>OVEAN</b><small>오빈 · 부산 빵 평가</small></div></div></header>
+<nav><div class="w"><a href="index.html">안내</a><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a><a href="location.html" class=on>위치기반서비스 이용약관</a><a href="policy.html">운영정책</a><a href="delete-account.html">계정 삭제</a></div></nav>
+<main><h1>위치기반서비스 이용약관</h1>
+<h2>제1조 (목적)</h2>
+<p><span data-k="name">[상호]</span>의 위치기반서비스 이용 조건을 정해요.</p>
+<h2>제2조 (서비스 내용)</h2>
+<ul>
+<li>내 주변 가게 찾기, 지도에 내 위치 표시</li>
+<li>위치 도장: 가게 근처에 있는지 확인해 도장판에 기록해요 (평가 자격과는 무관)</li>
+<li>매장 코드 인증: 코드를 넣을 때 가게에서 크게 떨어져 있지 않은지만 확인해요</li>
+</ul>
+<h2>제3조 (위치정보의 이용·보유)</h2>
+<p>위치정보는 기기에서 요청할 때만 받아요. 내 주변 찾기와 지도 표시는 기기 안에서만 계산하고, 방문 인증은 서버로 보내 가게까지의 거리만 확인한 뒤 좌표는 저장하지 않아요. 위치정보 이용·제공 사실 확인자료는 위치정보법에 따라 6개월 동안 보관해요.</p>
+<h2>제4조 (이용자의 권리)</h2>
+<p>휴대폰 설정에서 언제든 위치 권한을 끌 수 있고, 동의를 철회하거나 일시 중지를 요구할 수 있어요.</p>
+<h2>제5조 (사업자 정보)</h2>
+<p><span data-k="name">[상호]</span> · 대표 <span data-k="ceo">[대표자]</span> · <span data-k="addr">[사업장 주소]</span> · <span data-k="tel">[전화번호]</span> · <span data-k="email">[문의 이메일]</span></p>
+<p class="since">시행일: <span data-k="since">2026년 12월</span></p>
+</main>
+<footer><span data-s="name"><span data-k="name">[상호]</span></span><span data-s="ceo"> · 대표 <span data-k="ceo">[대표자]</span></span><span data-s="bizno"> · 사업자등록번호 <span data-k="bizno">[사업자등록번호]</span></span><br><span data-s="addr"><span data-k="addr">[사업장 주소]</span> · </span><span data-s="email"><span data-k="email">[문의 이메일]</span></span></footer>
+<script src="info.js"></script><script>(function(){var I=window.OVEAN_INFO||{};
+document.querySelectorAll('[data-s]').forEach(function(e){if(!I[e.dataset.s])e.remove()});
+document.querySelectorAll('[data-k]').forEach(function(e){var v=I[e.dataset.k];if(v){e.textContent=v;return}
+var p=e.previousSibling,n=e.nextSibling;if(p&&p.nodeType==3&&/ · $/.test(p.data))p.data=p.data.replace(/ · $/,'');else if(n&&n.nodeType==3&&/^ · /.test(n.data))n.data=n.data.replace(/^ · /,'');
+var a=e.closest('a[data-mail]');(a||e).remove()});
+document.querySelectorAll('a[data-mail]').forEach(function(a){if(I.email)a.href='mailto:'+I.email});
+document.querySelectorAll('p').forEach(function(p){if(!p.textContent.trim())p.remove()})})()</script>
+</body></html>
