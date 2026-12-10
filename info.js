@@ -8,5 +8,5 @@ window.OVEAN_INFO = {
   "tel": "",
   "email": "help@ovean.kr",
   "dpo": "송서준(대표)",
-  "since": "2026년 12월"
+  "since": "2026년 12월 10일"
 };
