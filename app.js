@@ -56,6 +56,7 @@ function sign(name) {
   w.forEach(x => { const m = x.match(SUF); if (m && x.length > 4) l.push(m[1], m[2]); else if (x.length > 6) l.push(x.slice(0, Math.ceil(x.length / 2)), x.slice(Math.ceil(x.length / 2))); else if (l.length && (l.at(-1) + x).length <= 4) l[l.length - 1] += ' ' + x; else l.push(x); });
   return l.slice(0, 3);
 }
+const short = n => { const t = (n || '').replace(/\s+\S*점$/, ''); return t.length > 7 ? sign(n)[0] : t; };   // 지도에 쓰는 짧은 이름
 const INK = ['EFE9DF,5B4630', 'E6EBE4,34523F', 'E7EBF1,2B4468', 'F1E6E1,7A3B2A', 'ECE8EE,4F4266', 'F2ECD9,6B5418', 'E4ECEC,27535A', 'EEE9E6,4A3F3A'].map(x => x.split(','));
 const plate = (p, o = {}) => { const [a, c] = INK[jhash(p.id || p.name) % 8], l = sign(p.name); return `<span class="cv nm" style="--a:#${a};--c:#${c};--n:${Math.max(2, ...l.map(x => x.length))};--l:${l.length}" ${o.big ? '' : 'aria-hidden="true"'}><b>${l.map(esc).join('<br>')}</b></span>`; };
 const pcv = (p, o = {}) => { const h = (o.pic ? [o.pic] : pics(p))[0]; if (!h) return plate(p, o); const [a] = INK[jhash(p.id || p.name) % 8]; return `<span class="cv" style="--a:#${a};--b:#${a}"><img class="ph" src="${esc(file(h.b, h.x, !o.big))}" alt="${o.big ? esc(p.name) + ' 사진' : ''}" loading="${o.eager ? 'eager' : 'lazy'}" data-full="${o.big ? '' : esc(file(h.b, h.x))}">${o.credit && h.c ? `<small class="cr">${esc(h.c)}</small>` : ''}</span>`; };
@@ -77,6 +78,9 @@ const regions = () => boot?.config?.service?.regions || ['부산'], cats = () =>
 const biz = () => boot?.config?.business_info || {}, mail = () => biz().email || boot?.config?.contact_email || 'help@ovean.kr';
 const area = p => [p.gu, p.dong].filter(Boolean).join(' '), catName = c => c === 'cafe' ? '카페' : '빵집';
 const appHref = () => C.play ? `href="${esc(C.play)}" rel="noopener"` : 'href="#about-app"';
+const appBtn = () => C.play ? `<a class="btn dark" ${appHref()}>${ic('Download')}Google Play에서 받기</a>` : C.tester ? `<a class="btn dark" href="${esc(C.tester)}" target="_blank" rel="noopener">안드로이드 테스트 신청</a>` : '';
+const since = p => { const m = /^(\d{4})/.exec(p.since || ''); return m ? +m[1] : 9999; }, sinceT = p => since(p) < 9999 ? (/^\d{4}$/.test(p.since) ? p.since + '년부터' : /^\d{4}년대/.test(p.since) ? p.since + '부터' : since(p) + '년부터') : '';
+const scored = l => l.some(p => p.score != null);
 const DOW = '일월화수목금토';
 /** 오늘 영업 (한국 시간 기준) → [상태, 글] */
 function open(p) {
@@ -93,9 +97,9 @@ const err = m => `<div class="empty wrap"><b>불러오지 못했어요</b>${esc(
 const head = (t, s, more) => `<div class="sec-h"><div><h2>${t}</h2>${s ? `<p>${s}</p>` : ''}</div>${more || ''}</div>`;
 const more = (href, t = '모두 보기') => `<a class="lnk" href="${href}">${t}${ic('ChevronRight')}</a>`;
 const page = (t, s = '') => `<div class="pg-h"><h1>${t}</h1>${s ? `<p>${s}</p>` : ''}</div>`;
-const row = (p, n, at = '') => `<a class="row" href="#place-${esc(p.id)}"${at}>${n ? `<span class="n${n < 4 ? ' hi' : ''}">${n}</span>` : ''}${pcv(p)}<span class="x"><b>${esc(p.name)}</b><small>${esc(area(p))}${p.signature?.[0] ? ' · ' + esc(p.signature[0]) : ''}</small><span class="m">${p.score != null ? `<span class="sc">${ic('StarFill')}${fmt(p.score)}</span>리뷰 ${p.n_reviews || 0}` : '<span class="none">평가 모으는 중</span>'}${p.partner ? '<span class="tag c">공식</span>' : ''}</span></span></a>`;
-const itemRow = (x, n, inPlace) => { const b = `${n ? `<span class="n${n < 4 ? ' hi' : ''}">${n}</span>` : ''}${inPlace ? '' : pcv(PL.get(x.place_id) || { id: x.place_id, name: x.place_name })}<span class="x"><b>${esc(x.name)}</b><small>${inPlace ? '' : esc(x.place_name) + ' · '}${esc(x.kind || '')}${x.price ? ' · ' + won(x.price) : ''}</small><span class="m">${x.score != null ? `<span class="sc">${ic('StarFill')}${fmt(x.score)}</span>` : '<span class="none">평가 모으는 중</span>'}평가 ${x.n || 0}</span></span>`; return inPlace ? `<div class="row">${b}</div>` : `<a class="row" href="#place-${esc(x.place_id)}">${b}</a>`; };
-const rankRow = (p, n) => `<a class="rl" href="#place-${esc(p.id)}">${n ? `<i class="${n < 4 ? 'hi' : ''}">${n}</i>` : '<i></i>'}${pcv(p)}<div><h3>${esc(p.name)}</h3><p class="a">${esc(area(p))}${p.partner ? ' · 공식 입점' : ''}</p>${p.description ? `<p class="d">${esc(p.description)}</p>` : ''}${p.signature?.length ? `<p class="g">${p.signature.slice(0, 4).map(s => `<span class="tag">${esc(s)}</span>`).join('')}</p>` : ''}</div><div class="v"><span class="sc">${fmt(p.score)}</span>${stars(p.score)}<small>리뷰 ${p.n_reviews || 0}</small></div></a>`;
+const row = (p, n, at = '') => { const sg = p.signature || [], has = p.score != null; return `<a class="row" href="#place-${esc(p.id)}"${at}>${n ? `<span class="n${n < 4 ? ' hi' : ''}">${n}</span>` : ''}${pcv(p)}<span class="x"><b>${esc(p.name)}</b><small>${esc(area(p))}${has ? (sg[0] ? ' · ' + esc(sg[0]) : '') : (sinceT(p) ? ' · ' + sinceT(p) : '')}</small>${has || p.partner || sg.length ? `<span class="m">${has ? `<span class="sc">${ic('StarFill')}${fmt(p.score)}</span>리뷰 ${p.n_reviews || 0}` : sg.length ? `<span class="sgs">${sg.slice(0, 3).map(esc).join(' · ')}</span>` : ''}${p.partner ? '<span class="tag c">공식</span>' : ''}</span>` : ''}</span></a>`; };
+const itemRow = (x, n, inPlace) => { const b = `${n ? `<span class="n${n < 4 ? ' hi' : ''}">${n}</span>` : ''}${inPlace ? '' : pcv(PL.get(x.place_id) || { id: x.place_id, name: x.place_name })}<span class="x"><b>${esc(x.name)}</b><small>${[inPlace ? '' : esc(x.place_name), esc(x.kind || ''), x.price ? won(x.price) : ''].filter(Boolean).join(' · ')}</small>${x.score != null ? `<span class="m"><span class="sc">${ic('StarFill')}${fmt(x.score)}</span>평가 ${x.n || 0}</span>` : x.n ? `<span class="m">평가 ${x.n}</span>` : ''}</span>`; return inPlace ? `<div class="row">${b}</div>` : `<a class="row" href="#place-${esc(x.place_id)}">${b}</a>`; };
+const rankRow = (p, n) => `<a class="rl${n ? '' : ' nr'}" href="#place-${esc(p.id)}">${n ? `<i class="${n < 4 ? 'hi' : ''}">${n}</i>` : ''}${pcv(p)}<div><h3>${esc(p.name)}</h3><p class="a">${esc(area(p))}${p.score == null && sinceT(p) ? ' · ' + sinceT(p) : ''}${p.partner ? ' · 공식 입점' : ''}</p>${p.description ? `<p class="d">${esc(p.description)}</p>` : ''}${p.signature?.length ? `<p class="g">${p.signature.slice(0, 4).map(s => `<span class="tag">${esc(s)}</span>`).join('')}</p>` : ''}</div><div class="v">${p.score != null ? `<span class="sc">${fmt(p.score)}</span>${stars(p.score)}<small>리뷰 ${p.n_reviews || 0}</small>` : p.hours?.c ? `<small class="${open(p)[0]}">${open(p)[1].replace(/ · (.*)$/, '<em> · </em><span>$1</span>')}</small>` : ''}</div></a>`;
 const chip = (on, act, t, v = '') => `<button class="chip" aria-pressed="${on}" data-a="${act}" data-v="${esc(v)}">${t}</button>`;
 const SUBS = [['taste', '맛'], ['service', '서비스'], ['ambience', '분위기'], ['value', '가성비'], ['drink', '음료']];
 /** 평가 한 건: showPlace 면 가게를 앞에(리뷰 모음), 아니면 쓴 사람을 앞에(가게 화면) */
@@ -143,29 +147,16 @@ const cHref = s => `#course-${s.ps.map(p => p.id).join(',')}~${encodeURIComponen
 const cCard = s => `<a class="cc" href="${cHref(s)}"><span class="rm" data-route="${esc(s.ps.map(p => p.id).join(','))}"></span><b>${esc(s.name)}</b><span class="d">${sumT(s.ps)}</span><p>${s.ps.map(p => esc(p.name)).join(' → ')}</p></a>`;
 const drawRoutes = places => $$('[data-route]').forEach(b => { const ps = b.dataset.route.split(',').map(i => places.find(p => p.id === i)).filter(Boolean); routeMap(b, ps).catch(() => {}); });
 
-/* ───── 지도 ───── */
-const maps = {};
-async function regionMap(name) {
-  if (maps[name]) return maps[name]; const idx = maps.$ || (maps.$ = await (await fetch('maps/index.json')).json());
-  return (maps[name] = await (await fetch(`maps/${(idx.find(r => r[0] === name) || [])[1] || 'busan'}.json`)).json());
-}
-function proj(m) { const [x0, y0, x1, y1] = m.bbox, k = Math.cos((y0 + y1) / 2 * R), s = 1000 / ((x1 - x0) * k); return { u: s * k, p: (g, t) => [(g - x0) * k * s, (y1 - t) * s] }; }
-function mapSvg(m, inner) {
-  const pr = proj(m), path = r => { let d = ''; for (let i = 0; i < r.length; i += 2) { const [x, y] = pr.p(r[i], r[i + 1]); d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } return d; };
-  return `<svg class="mp" preserveAspectRatio="xMidYMid slice" role="group" aria-label="${esc(m.full || m.name)} 지도"><path class="land" fill-rule="evenodd" d="${m.land.map(path).join('Z')}Z"/><path class="here" fill-rule="evenodd" d="${m.here.map(path).join('Z')}Z"/><path class="river" d="${m.rivers.map(path).join('')}"/><g class="gus">${m.gus.map(g => { const [x, y] = pr.p(g[1], g[2]); return `<text class="gu" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(g[0])}</text>`; }).join('')}</g>${inner(pr.p)}</svg>`;
-}
-/** 여백을 뺀 자리에 점들이 다 들어오는 viewBox [x,y,배율(지도 단위/px)] */
-function fit(pts, w, h, pad, min) { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), s = Math.max(Math.max(x1 - x0, min) / (w - pad[1] - pad[3]), Math.max(y1 - y0, min * .5) / (h - pad[0] - pad[2])); return [(x0 + x1) / 2 - (pad[3] + (w - pad[1] - pad[3]) / 2) * s, (y0 + y1) / 2 - (pad[0] + (h - pad[0] - pad[2]) / 2) * s, s]; }
+/* ───── 지도 (그리는 부분은 map.js) ───── */
 async function routeMap(box, ps) {
-  const m = await regionMap(ps[0]?.sido || region), l = legs(ps); if (!box.isConnected) return;
-  box.innerHTML = mapSvg(m, P => { const q = ps.map(p => P(p.lng, p.lat)); return l.map((x, i) => `<path class="rt${x.w ? '' : ' far'}" d="M${q[i]}L${q[i + 1]}"/>`).join('') + q.map(([x, y], i) => `<g class="num" data-x="${x}" data-y="${y}"><circle r="14"/><text y="4.6">${i + 1}</text></g>`).join(''); });
-  const svg = box.firstChild, pr = proj(m), pts = ps.length ? ps.map(p => pr.p(p.lng, p.lat)) : [pr.p(m.bbox[0], m.bbox[1]), pr.p(m.bbox[2], m.bbox[3])];
-  const draw = () => { const { clientWidth: w, clientHeight: h } = box; if (!w) return; const [x, y, s] = fit(pts, w, h, [34, 34, 34, 34], pr.u * .06); svg.setAttribute('viewBox', `${x} ${y} ${w * s} ${h * s}`); $$('.num', svg).forEach(g => g.setAttribute('transform', `translate(${g.dataset.x} ${g.dataset.y}) scale(${s})`)); $('.gus', svg).setAttribute('font-size', 11 * s); };
-  draw(); new ResizeObserver(draw).observe(box);
+  const m = await OMAP.load(ps[0]?.sido || region), l = legs(ps), q = ps.map(p => m.pr.p(p.lng, p.lat)); if (!box.isConnected) return;
+  box.innerHTML = OMAP.html(m, l.map(x => `<path class="rt${x.w ? '' : ' far'}"/>`).join('') + q.map((_, i) => `<g class="num"><circle r="13"/><text y="4.6">${i + 1}</text></g>`).join(''), box.closest('a')); const rt = $$('.rt', box), nu = $$('.num', box);
+  OMAP.still(box, m, q.length ? q : [[0, 0], [m.pr.w, m.pr.h]], 40, 1500, at => { const z = q.map(at); rt.forEach((e, i) => e.setAttribute('d', `M${z[i]}L${z[i + 1]}`)); nu.forEach((e, i) => e.setAttribute('transform', `translate(${z[i]})`)); return z.map(([x, y]) => [x - 15, y - 15, x + 15, y + 15]); });
 }
 
 /* ───── 화면들 ───── */
 const KIND = [['소금빵', 'saltbread'], ['크루아상', 'croissant'], ['바게트', 'baguette'], ['식빵', 'loaf'], ['단팥빵', 'bun'], ['케이크', 'cake'], ['크림빵·슈', 'puff', '슈·크림빵'], ['마들렌·휘낭시에', 'madeleine', '구움과자'], ['타르트·파이', 'tart', '타르트·파이'], ['캄파뉴·식사빵', 'campagne', '식사빵'], ['베이글', 'bagel'], ['쿠키·구움과자', 'cookie', '쿠키']];
+const has = (t, k) => k.split('·').some(w => (t || '').includes(w)), hit = (p, k) => (p.signature || []).filter(s => has(s, k)), any = (p, k) => hit(p, k).length || (p.tags || []).some(t => has(t, k)) || has(p.description, k);   // 대표 메뉴·소개에 그 빵이 있는 가게
 let feed = { list: [], end: false };
 const guCount = l => { const c = new Map(); l.forEach(p => p.gu && c.set(p.gu, (c.get(p.gu) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')); };
 const V = {
@@ -175,19 +166,20 @@ const V = {
       <div class="podium" id="pdm"><div class="sk pd"></div><div class="sk" style="height:200px"></div><div class="sk" style="height:200px"></div></div></section><div id="b">${sk(3, 160)}</div>`);
     const { places, ranked } = await base(); const f = feed.list.length ? feed.list : await rpc('list_feed', { p_kind: 'latest', p_offset: 0, p_limit: 18, p_sido: region }).catch(() => []); if (!live()) return;
     if (!feed.list.length) feed = { list: f, end: f.length < 18 };
-    const P = new Map(places.map(p => [p.id, p])), top = ranked.length >= 3 ? ranked : places, sg = suggest(places, 3), gc = guCount(places), isR = ranked.length >= 3;
-    $('#qk').innerHTML = `많이 찾는 말 ${['소금빵', '크루아상', ...gc.slice(0, 2).map(g => g[0])].map(w => `<a href="#search~${encodeURIComponent(w)}">${esc(w)}</a>`).join('')}`;
-    $('#pdm').innerHTML = top.slice(0, 3).map((p, i) => `<a class="pd" href="#place-${esc(p.id)}">${pcv(p, { eager: 1, big: 1 })}<span class="pd-b">${isR ? `<i>${i + 1}</i>` : ''}<span><b>${esc(p.name)}</b><small>${p.score != null ? `<span class="sc">${fmt(p.score)}</span>리뷰 ${p.n_reviews || 0} · ` : ''}${esc(p.gu)}</small></span></span></a>`).join('');
+    const P = new Map(places.map(p => [p.id, p])), top = ranked.length >= 3 ? ranked : scored(places) ? places : [...places].sort((a, b) => since(a) - since(b)), sg = suggest(places, 3), gc = guCount(places), isR = ranked.length >= 3;
+    const fresh = !scored(places), kd = fresh ? KIND.filter(([k]) => places.some(p => any(p, k))) : KIND, wc = new Map(); places.forEach(p => (p.signature || []).forEach(w => wc.set(w, (wc.get(w) || 0) + 1)));
+    $('#qk').innerHTML = `바로 찾기 ${[...[...wc].sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]), ...gc.slice(0, 2).map(g => g[0])].map(w => `<a href="#search~${encodeURIComponent(w)}">${esc(w)}</a>`).join('')}`;
+    $('#pdm').innerHTML = top.slice(0, 3).map((p, i) => `<a class="pd" href="#place-${esc(p.id)}">${pcv(p, { eager: 1, big: 1 })}<span class="pd-b">${isR ? `<i>${i + 1}</i>` : ''}<span><b>${esc(p.name)}</b><small>${p.score != null ? `<span class="sc">${fmt(p.score)}</span>리뷰 ${p.n_reviews || 0} · ` : sinceT(p) ? sinceT(p) + ' · ' : ''}${esc(p.gu)}</small></span></span></a>`).join('');
     const rest = top.slice(3, 11), h = Math.ceil(rest.length / 2);
-    $('#b').innerHTML = `${rest.length ? `<section class="sec">${head(isR ? `${esc(region)} 빵집 랭킹` : `${esc(region)} 빵집`, isR ? '' : '평가가 쌓이면 순위가 열려요', more('#rank', '전체 순위'))}<div class="two-l"><div>${rest.slice(0, h).map((p, i) => row(p, isR && i + 4)).join('')}</div><div>${rest.slice(h).map((p, i) => row(p, isR && i + 4 + h)).join('')}</div></div></section>` : ''}
-      <section class="sec">${head('빵 종류로 찾기', '종류마다 어느 집이 잘하는지 볼 수 있어요')}<nav class="kinds" aria-label="빵 종류">${KIND.map(([k, a, t]) => `<a href="#rank-menu~${encodeURIComponent(k)}">${cv(a, k)}${t || k}</a>`).join('')}</nav></section>
+    $('#b').innerHTML = `${rest.length ? `<section class="sec">${head(isR ? `${esc(region)} 빵집 랭킹` : `${esc(region)} 빵집`, isR ? '' : '인증 평가가 5건 모인 곳부터 순위에 올라요', more('#rank', isR ? '전체 순위' : `${places.length}곳 모두 보기`))}<div class="two-l"><div>${rest.slice(0, h).map((p, i) => row(p, isR && i + 4)).join('')}</div><div>${rest.slice(h).map((p, i) => row(p, isR && i + 4 + h)).join('')}</div></div></section>` : ''}
+      <section class="sec">${head('빵 종류로 찾기', fresh ? '그 빵으로 알려진 가게를 모았어요' : '종류마다 어느 집이 잘하는지 볼 수 있어요')}<nav class="kinds${kd.length < 9 ? ' k8' : ''}" aria-label="빵 종류">${kd.map(([k, a, t]) => `<a href="#rank-menu~${encodeURIComponent(k)}">${cv(a, k)}${t || k}</a>`).join('')}</nav></section>
       <section class="sec">${head('지도에서 보기')}<div class="mapt"><a class="mini" id="mini" href="#map" aria-label="지도 열기"></a><div class="gus-l"><h3>동네별 빵집</h3>${gc.slice(0, 6).map(([g, n]) => `<a href="#rank~${encodeURIComponent(g)}">${esc(g)}<span>${n}곳</span></a>`).join('')}<a class="btn dark" href="#map" style="border:0">지도 열기</a></div></div></section>
       ${sg.length ? `<section class="sec">${head('빵지순례 코스', '가까운 빵집끼리 묶었어요. 순서와 가게는 바꿀 수 있어요', more('#courses', '코스 짜기'))}<div class="ccs">${sg.map(cCard).join('')}</div></section>` : ''}
       ${feed.list.length ? `<section class="sec">${head('새로 올라온 리뷰', '', more('#reviews'))}<div class="posts">${feed.list.filter(r => r.body).slice(0, 6).map(r => post(r, true, P)).join('')}</div></section>` : ''}
       <section class="sec">${head('점수는 이렇게 매겨요', '', more('#about', '자세히'))}<div class="why"><div><h3>인증한 방문만</h3><p>영수증이나 계산대의 매장 코드로 다녀온 걸 확인한 평가만 점수에 들어가요.</p></div><div><h3>종합 별점으로만</h3><p>매장 점수와 순위는 종합 별점으로 정해요. 맛·서비스 같은 부문별 별점은 참고로 보여 드려요.</p></div><div><h3>성실한 평가를 더 크게</h3><p>여러 가게를 꾸준히 평가한 분과 전문가의 점수를 더 크게 반영해요.</p></div></div></section>
       <section class="sec duo"><div><div class="t"><h2>빵집을 운영하신다면</h2><p>가게를 등록하면 갓 나온 빵과 품절 소식을 올리고, 메뉴를 고치고, 리뷰에 답할 수 있어요. 무료예요.</p><a class="btn" href="#about-owner">입점 안내</a></div></div>
-        <div><div class="t"><h2>평가는 앱에서 남겨요</h2><p>안드로이드 앱에서 방문을 인증하고 별점을 남길 수 있어요.</p><a class="btn" href="#about-app">앱 받기</a></div><img class="q" src="qr.svg" alt="ovean.kr QR 코드" width="112" height="112"></div></section>`;
-    drawRoutes(places); miniMap($('#mini'), places.filter(p => p.lat)).catch(() => {});
+        <div><div class="t">${C.play || !C.tester ? '<h2>평가는 앱에서 남겨요</h2><p>안드로이드 앱에서 방문을 인증하고 별점을 남길 수 있어요.</p><a class="btn" href="#about-app">앱 받기</a>' : `<h2>첫 평가를 남겨 주세요</h2><p>출시 전에 안드로이드 앱을 먼저 써 볼 분을 찾아요. 다녀온 빵집을 가장 먼저 평가할 수 있어요.</p>${appBtn()}`}</div><img class="q" src="qr.svg" alt="ovean.kr QR 코드" width="112" height="112"></div></section>`;
+    drawRoutes(places); miniMap($('#mini'), places.filter(p => p.lat)).catch(e => console.warn(e));
   },
   async rank(el, live, arg) {
     const menu = arg.startsWith('-menu'), v = decodeURIComponent(arg.split('~')[1] || ''); if (menu) rk.kind = v; else rk.gu = v;
@@ -195,20 +187,23 @@ const V = {
     const { places, ranked } = await base(); if (!live()) return; const fb = (act, val, t, n, on, dis) => `<button data-a="${act}" data-v="${esc(val)}" aria-pressed="${on}"${dis ? ' disabled' : ''}>${esc(t)}${n != null ? `<span>${n}</span>` : ''}</button>`;
     if (menu) {
       const list = await rpc('ranking_items', { p_cat: rk.mc, p_sido: region, p_limit: 100 }); if (!live()) return; const c = new Map(); list.forEach(x => x.kind && c.set(x.kind, (c.get(x.kind) || 0) + 1)); if (rk.kind && !c.has(rk.kind)) c.set(rk.kind, 0); const l = list.filter(x => !rk.kind || x.kind === rk.kind);
+      if (!list.length && rk.mc === 'bread') return menuFresh(places, fb);
       $('#fl').innerHTML = `<div><h2>분야</h2>${fb('mc', 'bread', '빵·디저트', null, rk.mc === 'bread')}${fb('mc', 'coffee', '커피·음료', null, rk.mc === 'coffee')}</div><div><h2>종류</h2>${fb('kind', '', '전체', list.length, !rk.kind)}${[...c].sort((a, b) => b[1] - a[1]).map(([k, n]) => fb('kind', k, k, n, rk.kind === k)).join('')}</div>`;
       $('#b').innerHTML = `${l.map((x, i) => itemRow(x, i + 1)).join('') || `<p class="empty"><b>아직 순위가 없어요</b>${esc(rk.kind || '이 분야')} 평가가 더 모이면 열려요.</p>`}<p class="hint">메뉴 점수는 전문가 70, 일반 30으로 합쳐요. <a href="#about">점수 기준</a></p>`; return;
     }
     const inC = places.filter(p => p.category === rk.cat), src = rk.cat === 'bakery' ? ranked : await rpc('ranking', { p_category: rk.cat, p_sido: region, p_limit: 100 }); if (!live()) return;
     if (rk.gu && !inC.some(p => p.gu === rk.gu)) rk.gu = ''; const ok = p => !rk.gu || p.gu === rk.gu, a = src.filter(ok), b = inC.filter(p => ok(p) && !src.some(r => r.id === p.id)).sort((x, y) => (y.n_reviews || 0) - (x.n_reviews || 0) || x.name.localeCompare(y.name, 'ko')), rs = regions();
     $('#fl').innerHTML = `${rs.length > 1 ? `<div><h2>도시</h2>${rs.map(r => fb('setgu', '@' + r, r, null, r === region)).join('')}</div>` : ''}<div><h2>업종</h2>${fb('setcat', 'bakery', '빵집', null, rk.cat === 'bakery')}${fb('setcat', 'cafe', cats().includes('cafe') ? '카페' : '카페 (준비 중)', null, rk.cat === 'cafe', !cats().includes('cafe'))}</div><div><h2>동네</h2>${fb('setgu', '', region + ' 전체', inC.length, !rk.gu)}${guCount(inC).map(([g, n]) => fb('setgu', g, g, n, rk.gu === g)).join('')}</div>`;
-    $('#b').innerHTML = `${a.map((p, i) => rankRow(p, i + 1)).join('') || `<p class="empty"><b>아직 순위가 없어요</b>인증 평가가 더 모이면 순위가 열려요.</p>`}${b.length ? `<h2 class="sub-h">평가를 모으는 중</h2><p class="hint" style="margin:0 0 8px">인증 리뷰가 5건 모이면 순위에 들어가요.</p>${b.map(p => row(p)).join('')}` : ''}`;
+    if (!a.length && b.length) { $('.pg-h h1').textContent = `${rk.gu || region} ${catName(rk.cat)} ${b.length}곳`; $('#b').innerHTML = `<p class="hint lead">인증 평가가 5건 모인 곳부터 순위로 올라가요. 지금은 이름순이에요.</p>${b.map(p => rankRow(p)).join('')}`; return; }
+    $('#b').innerHTML = `${a.map((p, i) => rankRow(p, i + 1)).join('') || `<p class="empty"><b>아직 등록된 가게가 없어요</b></p>`}${b.length ? `<h2 class="sub-h">평가를 모으는 중</h2><p class="hint" style="margin:0 0 8px">인증 리뷰가 5건 모이면 순위에 들어가요.</p>${b.map(p => row(p)).join('')}` : ''}`;
   },
   async map(el, live) {
-    el.innerHTML = `<div class="mv"><section class="mv-s"><h1>${esc(region)} 빵집 지도</h1><div class="chips">${['전체', '영업 중', '3점 이상'].map((t, i) => chip(mf === i, 'mf', t, i)).join('')}</div><div id="ls">${sk(5, 84)}</div></section><div class="mapv" id="mv"></div></div>`;
-    const [{ places }, m] = await Promise.all([base(), regionMap(region)]); if (!live()) return;
+    el.innerHTML = `<div class="mv"><section class="mv-s"><h1>${esc(region)} 빵집 지도</h1><div class="chips">${['전체', '영업 중'].map((t, i) => chip(mf === i, 'mf', t, i)).join('')}</div><div id="ls">${sk(5, 84)}</div></section><div class="mapv" id="mv"></div></div>`;
+    const [{ places }, m] = await Promise.all([base(), OMAP.load(region)]); if (!live()) return;
+    if (scored(places)) $('.mv-s .chips').insertAdjacentHTML('beforeend', chip(mf === 2, 'mf', '3점 이상', 2)); else if (mf === 2) { mf = 0; return render(); }
     const ps = places.filter(p => p.lat && (mf === 1 ? open(p)[0] === 'op' : mf === 2 ? p.score >= 3 : true)).sort((a, b) => (b.score || 0) - (a.score || 0)), box = $('#mv');
     $('#ls').innerHTML = ps.map(p => row(p, 0, ` data-id="${esc(p.id)}"`)).join('') || '<p class="empty">조건에 맞는 빵집이 없어요</p>';
-    box.innerHTML = mapSvg(m, P => ps.map(p => { const [x, y] = P(p.lng, p.lat), t = p.score != null ? fmt(p.score) : 'NEW', w = 18 + t.length * 7.8; return [`<g class="pin" data-id="${esc(p.id)}" data-x="${x}" data-y="${y}" data-w="${w}" tabindex="0" role="button" aria-label="${esc(p.name)} ${t}"><circle class="hit" r="16"/><circle r="5.5"/></g>`, `<g class="pin lb" data-id="${esc(p.id)}"><rect x="${-w / 2}" y="-35" width="${w}" height="26" rx="6"/><text y="-17.6">${t}</text></g>`]; }).reduce((s, x) => [s[0] + x[0], s[1] + x[1]], ['', '']).join(''))
+    box.innerHTML = OMAP.html(m, ps.map(p => { const t = p.score != null ? fmt(p.score) : short(p.name), w = 18 + [...t].reduce((s, c) => s + (c > '~' ? 11.6 : 7.4), 0); return [`<g class="pin" data-id="${esc(p.id)}" data-w="${w}" tabindex="0" role="button" aria-label="${esc(p.name)} ${t}"><circle class="hit" r="16"/><circle r="5.5"/></g>`, `<g class="pin lb" data-id="${esc(p.id)}"><rect x="${-w / 2}" y="-13" width="${w}" height="26" rx="6"/><text y="4.4">${t}</text></g>`]; }).reduce((s, x) => [s[0] + x[0], s[1] + x[1]], ['', '']).join(''))
       + `<div class="mv-c"><button data-z="1" aria-label="확대">${ic('Plus')}</button><button data-z="-1" aria-label="축소">${ic('Minus')}</button><button data-z="0" aria-label="처음 위치">${ic('LocateFixed')}</button></div><div class="mv-p" id="pp" hidden></div>`;
     panZoom(box, ps, m, $('#ls'));
   },
@@ -223,7 +218,7 @@ const V = {
   async reviews(el, live) {
     el.innerHTML = wrap(`<div class="pg">${page('리뷰', '방문을 인증하고 남긴 평가예요')}<div id="b">${sk(4, 180)}</div></div>`); const { places } = await base(); const P = new Map(places.map(p => [p.id, p]));
     if (!feed.list.length) { const l = await rpc('list_feed', { p_kind: 'latest', p_offset: 0, p_limit: 18, p_sido: region }); feed = { list: l, end: l.length < 18 }; } if (!live()) return;
-    $('#b').innerHTML = feed.list.length ? `<div class="posts" id="feed" style="margin-top:28px">${feed.list.map(r => post(r, true, P)).join('')}</div>${feed.end ? '' : '<p style="text-align:center;margin-top:12px"><button class="btn" data-a="feed">리뷰 더 보기</button></p>'}` : '<p class="empty"><b>아직 올라온 리뷰가 없어요</b>앱에서 방문을 인증하고 첫 평가를 남겨 주세요.</p>';
+    $('#b').innerHTML = feed.list.length ? `<div class="posts" id="feed" style="margin-top:28px">${feed.list.map(r => post(r, true, P)).join('')}</div>${feed.end ? '' : '<p style="text-align:center;margin-top:12px"><button class="btn" data-a="feed">리뷰 더 보기</button></p>'}` : `<div class="first"><h2>첫 리뷰를 기다리고 있어요</h2><ol><li><b>빵집에 다녀와요</b>영수증을 챙기거나 계산대의 매장 코드를 확인해요.</li><li><b>앱에서 인증해요</b>영수증을 찍거나 코드 6자리를 넣어요.</li><li><b>별점과 한마디를 남겨요</b>인증한 평가만 점수와 순위에 들어가요.</li></ol>${appBtn()}</div><h2 class="sub-h">어디부터 가 볼까요</h2><div class="mg">${[...places].sort((a, b) => since(a) - since(b)).slice(0, 8).map(p => row(p)).join('')}</div>`;
   },
   async place(el, live, id) {
     id = id.slice(1); el.innerHTML = wrap(`<div style="padding-top:26px">${sk(1, 90)}${sk(1, 400)}</div>`); await base();
@@ -232,23 +227,23 @@ const V = {
     title(p.name); ctx = { title: p.name, text: `${p.name}${p.score != null ? ` · 오빈 ${fmt(p.score)}` : ''}\n${p.address || ''}`, p };
     const mn = [...(p.menu || [])].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), sub = SUBS.filter(([k]) => p.sub_scores?.[k]?.n), [os, ot] = open(p), h = p.hours || {}, np = (p.posts || []).filter(x => !x.expires_at || new Date(x.expires_at) > new Date());
     const ph = pics(p).slice(0, 5);
-    const gal = ph.length ? `<div class="gal g${ph.length}">${ph.map((x, i) => `<button data-a="photo" data-v="${esc(file(x.b, x.x))}" data-c="${esc(x.c)}" aria-label="사진 ${i + 1} 크게 보기">${pcv(p, { pic: x, big: i === 0, eager: 1, credit: 1 })}</button>`).join('')}</div>`
-      : `<div class="nopic">${ic('Camera')}<p><b>아직 매장 사진이 없어요</b>다녀오셨다면 <a ${appHref()}>앱에서 평가</a>할 때 사진을 함께 올려 주세요. 사장님은 점주 센터에서 바로 넣을 수 있어요.</p></div>`;
+    const bare = p.score == null && !p.n_reviews, gal = ph.length ? `<div class="gal g${ph.length}">${ph.map((x, i) => `<button data-a="photo" data-v="${esc(file(x.b, x.x))}" data-c="${esc(x.c)}" aria-label="사진 ${i + 1} 크게 보기">${pcv(p, { pic: x, big: i === 0, eager: 1, credit: 1 })}</button>`).join('')}</div>`
+      : bare ? '' : `<div class="nopic">${ic('Camera')}<p><b>아직 매장 사진이 없어요</b>다녀오셨다면 <a ${appHref()}>앱에서 평가</a>할 때 사진을 함께 올려 주세요. 사장님은 점주 센터에서 바로 넣을 수 있어요.</p></div>`;
     el.innerHTML = wrap(`<nav class="crumb" aria-label="위치"><a href="#rank">랭킹</a>${ic('ChevronRight')}<a href="#rank~${encodeURIComponent(p.gu || '')}">${esc(p.gu || '')}</a></nav>
       <header class="ph-h"><div><h1>${esc(p.name)}</h1><p class="a">${esc(area(p))} · ${p.category === 'cafe' ? '카페' : '베이커리'}${p.since ? ` · ${esc(/^\d{4}$/.test(p.since) ? p.since + '년부터' : p.since)}` : ''}${p.partner ? '<span class="tag e">공식 입점</span>' : ''}${(p.awards || []).map(a => `<span class="tag c">${esc(a.year)} 어워드</span>`).join('')}</p></div>
-        <div class="big">${p.score != null ? `<span class="sc">${fmt(p.score)}</span><span>${stars(p.score)}<br><small>${p.ranked && p.rank_sido ? `${esc(p.sido)} ${p.rank_sido}위 · ` : ''}리뷰 ${p.n_reviews || 0}</small></span>` : '<small>평가를 모으고 있어요</small>'}</div></header>
+        <div class="big">${p.score != null ? `<span class="sc">${fmt(p.score)}</span><span>${stars(p.score)}<br><small>${p.ranked && p.rank_sido ? `${esc(p.sido)} ${p.rank_sido}위 · ` : ''}리뷰 ${p.n_reviews || 0}</small></span>` : p.n_reviews ? `<small>리뷰 ${p.n_reviews} · 3명부터 점수가 나와요</small>` : ''}</div></header>
       ${gal}
       <div class="body"><div>
         ${p.signature?.length ? `<section><h2>대표 메뉴</h2><p class="sig">${p.signature.map(s => `<span>${esc(s)}</span>`).join('')}</p></section>` : ''}
         ${p.description ? `<section><p style="font-size:18px;line-height:1.7">${esc(p.description)}</p>${p.tags?.length ? `<p class="chips" style="margin-top:16px;gap:6px">${p.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</p>` : ''}</section>` : ''}
         ${np.length ? `<section><h2>사장님 소식</h2>${np.map(x => `<div class="news"><span class="tag c">${{ fresh: '갓 나온 빵', soldout: '품절', notice: '공지', closed: '임시 휴무' }[x.kind] || '소식'}</span> ${esc(x.body)}${x.items?.length ? ` · ${x.items.map(esc).join(', ')}` : ''}</div>`).join('')}</section>` : ''}
-        <section><h2>점수</h2>${p.score != null ? `<p class="h-p">종합 별점으로만 매겨요. <a class="u" href="#about" style="text-decoration:underline;text-underline-offset:3px">점수 기준</a></p><div class="pool"><div>전문가 평가 ${p.e_n || 0}명<b>${fmt(p.e_score)}</b></div><div>일반 평가 ${p.g_n || 0}명<b>${fmt(p.g_score)}</b></div></div>` : '<p class="h-p">3명이 방문을 인증하고 평가하면 점수가 나와요.</p>'}
-          ${sub.length ? `<h3 style="font-size:16px;margin:26px 0 0">부문별 별점 <span style="font-weight:500;color:var(--ink3)">참고용이라 점수에는 들어가지 않아요</span></h3><div class="bars" style="margin-top:14px">${sub.map(([k, l]) => { const v = p.sub_scores[k].score; return `<div>${l}<i style="--v:${Math.max(0, Math.min(100, (v - 1) * 25))}%"></i><b>${fmt(v)}</b></div>`; }).join('')}</div>` : ''}</section>
-        ${mn.length ? `<section><h2>메뉴</h2><p class="h-p">메뉴마다 따로 매긴 점수예요</p><div class="mg" id="ml">${mn.slice(0, 8).map(x => itemRow(x, 0, 1)).join('')}</div>${mn.length > 8 ? `<p style="margin-top:18px"><button class="btn w" data-a="menus">메뉴 ${mn.length}개 모두 보기</button></p>` : ''}</section>` : ''}
-        <section><h2>리뷰 ${p.n_reviews || 0}</h2><div class="chips" style="margin-top:12px">${chip(true, 'sort', '도움순', 'helpful')}${chip(false, 'sort', '최신순', 'latest')}</div><div id="rl" class="rlist">${sk(2, 120)}</div></section></div>
+        ${bare ? `<section class="first"><h2>${ph.length ? '첫 평가를 기다리고 있어요' : '첫 평가와 사진을 기다리고 있어요'}</h2><p>3명이 방문을 인증하고 평가하면 점수가 나오고, 5건이 모이면 순위에 올라요.</p>${appBtn()}</section>` : `<section><h2>점수</h2>${p.score != null ? `<p class="h-p">종합 별점으로만 매겨요. <a class="u" href="#about" style="text-decoration:underline;text-underline-offset:3px">점수 기준</a></p><div class="pool"><div>전문가 평가 ${p.e_n || 0}명<b>${fmt(p.e_score)}</b></div><div>일반 평가 ${p.g_n || 0}명<b>${fmt(p.g_score)}</b></div></div>` : '<p class="h-p">3명이 방문을 인증하고 평가하면 점수가 나와요.</p>'}
+          ${sub.length ? `<h3 style="font-size:16px;margin:26px 0 0">부문별 별점 <span style="font-weight:500;color:var(--ink3)">참고용이라 점수에는 들어가지 않아요</span></h3><div class="bars" style="margin-top:14px">${sub.map(([k, l]) => { const v = p.sub_scores[k].score; return `<div>${l}<i style="--v:${Math.max(0, Math.min(100, (v - 1) * 25))}%"></i><b>${fmt(v)}</b></div>`; }).join('')}</div>` : ''}</section>`}
+        ${mn.length ? `<section><h2>메뉴</h2>${mn.some(x => x.score != null) ? '<p class="h-p">메뉴마다 따로 매긴 점수예요</p>' : ''}<div class="mg" id="ml">${mn.slice(0, 8).map(x => itemRow(x, 0, 1)).join('')}</div>${mn.length > 8 ? `<p style="margin-top:18px"><button class="btn w" data-a="menus">메뉴 ${mn.length}개 모두 보기</button></p>` : ''}</section>` : ''}
+        ${bare ? '' : `<section><h2>리뷰 ${p.n_reviews || 0}</h2><div class="chips" style="margin-top:12px">${chip(true, 'sort', '도움순', 'helpful')}${chip(false, 'sort', '최신순', 'latest')}</div><div id="rl" class="rlist">${sk(2, 120)}</div></section>`}</div>
       <aside class="aside"><div class="dl"><div>${ic('Clock')}<p><span class="${os}">${ot}</span>${h.o || h.c ? `<small>${esc(h.o || '?')} – ${esc(h.c || '?')}${h.off?.length ? ` · ${h.off.map(i => DOW[i]).join('·')}요일 휴무` : ''}</small>` : ''}</p></div>${p.address ? `<div>${ic('MapPin')}<p>${esc(p.address)}<br><button data-a="copy" data-v="${esc(p.address)}">주소 복사</button></p></div>` : ''}${p.tel ? `<div>${ic('Phone')}<p><a href="tel:${esc(p.tel)}">${esc(p.tel)}</a></p></div>` : ''}${p.note ? `<div>${ic('Info')}<p>${esc(p.note)}</p></div>` : ''}</div>
-        <div class="bt"><a class="btn dark" href="${kTo(p)}" target="_blank" rel="noopener">${ic('Navigation')}카카오맵 길찾기</a><button class="btn" data-a="addc">${ic('Route')}코스에 담기</button><button class="btn" data-a="share">${ic('Share2')}공유하기</button></div><p class="hint" style="margin-top:16px">다녀오셨다면 <a ${appHref()}>앱에서 평가</a>해 주세요.</p></aside></div>`);
-    ctx.menus = mn; ctx.rv = { id: p.id, sort: 'helpful', off: 0 }; reviews(true);
+        <div class="bt"><a class="btn dark" href="${kTo(p)}" target="_blank" rel="noopener">${ic('Navigation')}카카오맵 길찾기</a><button class="btn" data-a="addc">${ic('Route')}코스에 담기</button><button class="btn" data-a="share">${ic('Share2')}공유하기</button></div>${bare ? '' : `<p class="hint" style="margin-top:16px">다녀오셨다면 <a ${appHref()}>앱에서 평가</a>해 주세요.</p>`}</aside></div>`);
+    ctx.menus = mn; ctx.rv = { id: p.id, sort: 'helpful', off: 0 }; if (!bare) reviews(true);
   },
   async courses(el, live) {
     el.innerHTML = wrap(`<div class="pg"><div class="ph-h" style="margin:0">${page('빵지순례 코스', '가 볼 빵집을 담으면 도는 순서와 거리를 정리해 드려요')}<button class="btn dark" data-a="newc">${ic('Plus')}새 코스 만들기</button></div><div id="b">${sk(3, 200)}</div></div>`); const { places } = await base(); if (!live()) return; const P = new Map(places.map(p => [p.id, p])), sg = suggest(places, 6), my = mine.all();
@@ -264,18 +259,26 @@ const V = {
         <table><tr><th>방문 인증</th><td>영수증을 찍거나, 계산대에 뜬 6자리 매장 코드를 넣어요. 코드는 1분마다 바뀌어요.</td></tr><tr><th>매장 점수</th><td>종합 별점만 써요. 전문가와 일반 평가를 반반으로 합쳐요.</td></tr><tr><th>부문별 별점</th><td>맛, 서비스, 분위기, 가성비를 따로 남길 수 있어요. 참고용이라 매장 점수와 순위에는 들어가지 않아요.</td></tr><tr><th>메뉴 점수</th><td>먹은 메뉴마다 따로 매겨요. 전문가 70, 일반 30으로 합쳐요.</td></tr><tr><th>반영 비중</th><td>여러 가게를 꾸준히 성실하게 평가한 분의 점수를 더 크게 반영해요.</td></tr></table>
         <h3>3점은 낮은 점수가 아니에요</h3><p>기대한 만큼 좋았다면 3점이에요. 3.5를 넘으면 아주 좋은 곳이에요. 한꺼번에 몰린 평가나 다시 쓴 영수증은 반영을 멈추고 확인해요. 공식 입점은 점수와 순위에 영향을 주지 않아요.</p></section>
       <section id="about-owner"><h2>빵집을 운영하신다면</h2><p>앱의 마이 화면에서 '점주 센터'로 가게를 등록하면, 확인 뒤 갓 나온 빵과 품절 소식을 올리고 메뉴와 가격을 고치고 리뷰에 답할 수 있어요. 입점과 관리는 무료예요.</p><p>문의 <a class="u" href="mailto:${esc(mail())}">${esc(mail())}</a></p></section>
-      <section id="about-app"><h2>앱 받기</h2>${C.play ? `<p>안드로이드 앱에서 방문을 인증하고 평가를 남길 수 있어요.</p><p><a class="btn dark" ${appHref()}>${ic('Download')}Google Play에서 받기</a></p>` : '<p>방문 인증과 평가는 안드로이드 앱에서 할 수 있어요. 지금 Google Play 출시를 준비하고 있어요. 그동안 랭킹과 지도, 코스는 이 홈페이지에서 볼 수 있어요.</p>'}</section>
+      <section id="about-app"><h2>앱 받기</h2>${C.play ? `<p>안드로이드 앱에서 방문을 인증하고 평가를 남길 수 있어요.</p><p><a class="btn dark" ${appHref()}>${ic('Download')}Google Play에서 받기</a></p>` : `<p>방문 인증과 평가는 안드로이드 앱에서 해요. Google Play에 올리기 전에 먼저 써 볼 테스터를 받고 있어요. 신청하면 설치 주소를 메일로 보내 드려요.</p><p>${appBtn()}</p>`}</section>
       ${an.length ? `<section id="about-news"><h2>공지</h2>${an.map(a => `<h3>${esc(a.title)}</h3><p style="white-space:pre-line">${esc(a.body)}</p>`).join('')}</section>` : ''}</div></div></div>`);
     if (arg) requestAnimationFrame(() => document.getElementById('about' + arg)?.scrollIntoView());
   },
 };
+/** 메뉴 점수가 아직 하나도 없을 때: 가게마다 알려진 대표 메뉴를 종류별로 */
+function menuFresh(places, fb) {
+  const cnt = KIND.map(([k]) => [k, places.filter(p => any(p, k)).length]).filter(x => x[1] || x[0] === rk.kind), k = rk.kind, it = (p, n) => itemRow({ place_id: p.id, name: n, place_name: p.name });
+  $('.pg-h').innerHTML = `<h1>${k ? esc(k) + ' 파는 빵집' : '빵 종류로 찾기'}</h1><p>메뉴 평가가 모이면 순위로 바뀌어요</p>`;
+  $('#fl').innerHTML = `<div><h2>종류</h2>${fb('kind', '', '전체', null, !k)}${cnt.map(([x, n]) => fb('kind', x, x, n, k === x)).join('')}</div>`;
+  if (!k) { $('#b').innerHTML = `<nav class="kinds in" aria-label="빵 종류">${KIND.filter(x => cnt.some(c => c[0] === x[0])).map(([x, a, t]) => `<a href="#rank-menu~${encodeURIComponent(x)}">${cv(a, x)}${t || x}<small>${cnt.find(c => c[0] === x)[1]}곳</small></a>`).join('')}</nav>`; return; }
+  const l = places.filter(p => any(p, k)).sort((a, b) => hit(b, k).length - hit(a, k).length).map(p => hit(p, k).length ? hit(p, k).map(n => it(p, n)).join('') : row(p));
+  $('#b').innerHTML = l.length ? `<div class="mg">${l.join('')}</div><p class="hint">가게마다 알려진 대표 메뉴를 모았어요. 파는 메뉴는 날마다 다를 수 있어요.</p>` : `<p class="empty"><b>${esc(k)} 파는 곳을 아직 찾지 못했어요</b>알고 계신 곳이 있으면 ${esc(mail())}로 알려 주세요.</p>`;
+}
 const rk = { cat: 'bakery', gu: '', mc: 'bread', kind: '' }; let mf = 0, sq = '', ctx = {};
-/** 첫 화면의 작은 지도: 점수 높은 순으로 점만 */
+/** 첫 화면의 작은 지도: 가게 자리만 점으로 */
 async function miniMap(box, ps) {
-  const m = await regionMap(region), pr = proj(m), q = ps.map(p => pr.p(p.lng, p.lat)); if (!box?.isConnected || !q.length) return;
-  box.innerHTML = mapSvg(m, () => ps.map((p, i) => `<g class="pin" data-x="${q[i][0]}" data-y="${q[i][1]}"><circle r="6"/></g>`).join('')); const svg = box.firstChild;
-  const draw = () => { const { clientWidth: w, clientHeight: h } = box; if (!w) return; const [x, y, s] = fit(q, w, h, [40, 40, 40, 40], pr.u * .06); svg.setAttribute('viewBox', `${x} ${y} ${w * s} ${h * s}`); $$('.pin', svg).forEach(g => g.setAttribute('transform', `translate(${g.dataset.x} ${g.dataset.y}) scale(${s})`)); $('.gus', svg).setAttribute('font-size', 12.5 * s); };
-  draw(); new ResizeObserver(draw).observe(box);
+  const m = await OMAP.load(region), q = ps.map(p => m.pr.p(p.lng, p.lat)); if (!box?.isConnected || !q.length) return;
+  box.innerHTML = OMAP.html(m, q.map(() => '<g class="pin"><circle r="6"/></g>').join(''), true); const pn = $$('.pin', box);
+  OMAP.still(box, m, q, 40, 3000, at => q.map((p, i) => { const [x, y] = at(p); pn[i].setAttribute('transform', `translate(${x} ${y})`); return [x - 8, y - 8, x + 8, y + 8]; }));
 }
 async function reviews(reset) {
   const o = ctx.rv, box = $('#rl'); if (!box || !o) return; const at = `${o.id}|${o.sort}`; if (reset) o.off = 0;
@@ -297,29 +300,32 @@ async function courseView(el, live, c, ids, name) {
 /** 코스 고치기: 내 코스면 저장, 아니면 주소만 바꿈 */
 function setStops(ps) { const y = scrollY; if (ctx.c) { mine.put({ ...ctx.c, s: ps.map(p => p.id) }); } else history.replaceState(null, '', `#course-${ps.map(p => p.id).join(',')}~${encodeURIComponent(ctx.name)}`); stackH[stackH.length - 1] = location.hash; render(y); }
 function panZoom(box, ps, m, list) {
-  const svg = $('.mp', box), pr = proj(m), pins = $$('.pin:not(.lb)', svg), lbs = new Map($$('.lb', svg).map(g => [g.dataset.id, g])), gus = $('.gus', svg), pop = $('.mv-p', box), by = new Map(ps.map(p => [p.id, p])); let v = null, on = null, W = 0, H = 0, first;
-  const lim = [pr.u * .00006, pr.u * .0032];
-  const draw = () => { svg.setAttribute('viewBox', `${v[0]} ${v[1]} ${W * v[2]} ${H * v[2]}`); gus.setAttribute('font-size', 12.5 * v[2]); const put = [];
-    // 점수표가 겹치면 고른 가게 → 점수 높은 가게만 남기고 나머지는 점 (확대하면 다시 보임)
-    [...pins].sort((a, b) => (b === on) - (a === on)).forEach(g => { const x = +g.dataset.x / v[2], y = +g.dataset.y / v[2], w = +g.dataset.w / 2 + 2, hit = put.some(o => Math.abs(o[0] - x) < o[2] + w && Math.abs(o[1] - y) < 29); const b = lbs.get(g.dataset.id), t = `translate(${g.dataset.x} ${g.dataset.y}) scale(${v[2]})`; b.classList.toggle('dot', hit); if (!hit) put.push([x, y, w]); g.setAttribute('transform', t); b.setAttribute('transform', t); }); };
-  const size = () => { const w = box.clientWidth, h = box.clientHeight; if (!w || (w === W && h === H)) return; const c = v && [v[0] + W * v[2] / 2, v[1] + H * v[2] / 2]; W = w; H = h; const e = Math.min(60, W * .09); first = fit(ps.length ? ps.map(p => pr.p(p.lng, p.lat)) : [pr.p(m.bbox[0], m.bbox[1]), pr.p(m.bbox[2], m.bbox[3])], W, H, [e + 26, e, e, e], pr.u * .03); v = v ? [c[0] - W * v[2] / 2, c[1] - H * v[2] / 2, v[2]] : [...first]; draw(); };
-  size(); new ResizeObserver(size).observe(box);
-  const zoom = (f, x = W / 2, y = H / 2) => { const s = Math.min(lim[1], Math.max(lim[0], v[2] / f)); v = [v[0] + x * (v[2] - s), v[1] + y * (v[2] - s), s]; draw(); };
-  const glide = t => { const a = [...v], t0 = performance.now(); (function f(n) { const k = Math.min(1, (n - t0) / 280), e = 1 - (1 - k) ** 3; v = a.map((x, i) => x + (t[i] - x) * e); draw(); if (k < 1 && svg.isConnected) requestAnimationFrame(f); })(t0); };
-  const pick = (id, from) => { const g = pins.find(x => x.dataset.id === id); if (!g || g === on) return; if (on) lbs.get(on.dataset.id).classList.remove('on'); on = g; const b = lbs.get(id); b.classList.add('on'); b.parentNode.appendChild(b); $$('.row', list).forEach(r => r.classList.toggle('on', r.dataset.id === id));
-    if (from === 'list') { const x = (+g.dataset.x - v[0]) / v[2], y = (+g.dataset.y - v[1]) / v[2]; if (x < 40 || y < 50 || x > W - 40 || y > H - 40) glide([+g.dataset.x - W / 2 * v[2], +g.dataset.y - H / 2 * v[2], v[2]]); else draw(); }
-    else { glide([+g.dataset.x - W / 2 * v[2], +g.dataset.y - H * .45 * v[2], v[2]]); pop.innerHTML = row(by.get(id)); pop.hidden = false; const s = list.closest('.mv-s'), r = $(`[data-id="${CSS.escape(id)}"]`, list); if (r && s.scrollHeight > s.clientHeight + 4) s.scrollTo({ top: r.offsetTop - s.offsetTop - 120, behavior: 'smooth' }); } };
+  const svg = $('.mp', box), cv = $('.mc', box), pr = m.pr, pos = ps.map(p => pr.p(p.lng, p.lat)), pins = $$('.pin:not(.lb)', svg).map((g, i) => ({ g, id: g.dataset.id, w: +g.dataset.w / 2, x: pos[i][0], y: pos[i][1] })), lbs = new Map($$('.lb', svg).map(g => [g.dataset.id, g])), pop = $('.mv-p', box), by = new Map(ps.map(p => [p.id, p])); let v = null, on = null, W = 0, H = 0, first, raf = 0;
+  const near = 4.5 / pr.m, paintSoon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+  const draw = () => { if (!svg.isConnected || !v) return; const dots = pins.map(p => { p.a = (p.x - v[0]) / v[2]; p.b = (p.y - v[1]) / v[2]; p.g.setAttribute('transform', `translate(${p.a} ${p.b})`); return [p.a - 7, p.b - 7, p.a + 7, p.b + 7]; }), put = [];
+    // 이름표: 위·아래·오른쪽·왼쪽 중 다른 이름표와 점을 가리지 않는 자리에. 없으면 점만 남기고, 확대하면 나타남
+    [...pins].sort((a, b) => (b === on) - (a === on)).forEach(p => { const b = lbs.get(p.id), out = p.a < -60 || p.b < -40 || p.a > W + 60 || p.b > H + 40, my = pins.indexOf(p); let ok = null;
+      if (!out) for (const [dx, dy] of [[0, -23], [0, 23], [p.w + 11, 0], [-p.w - 11, 0]]) { const r = [p.a + dx - p.w - 2, p.b + dy - 14, p.a + dx + p.w + 2, p.b + dy + 14]; if (OMAP.hit(r, put) || (p !== on && (r[0] < 2 || r[2] > W - 2 || r[1] < 2 || OMAP.hit(r, dots.filter((_, i) => i !== my))))) continue; ok = [dx, dy, r]; break; }
+      b.classList.toggle('dot', !ok); if (ok) { put.push(ok[2]); b.setAttribute('transform', `translate(${p.a + ok[0]} ${p.b + ok[1]})`); } });
+    OMAP.paint(cv, m, v, W, H, [...put, ...dots]); if (v[2] * pr.m < 34) OMAP.more(m)?.then(paintSoon); };
+  const size = () => { const w = box.clientWidth, h = box.clientHeight; if (!w || (w === W && h === H)) return; const c = v && [v[0] + W * v[2] / 2, v[1] + H * v[2] / 2]; W = w; H = h; const e = Math.min(60, W * .1); first = OMAP.fit(m, ps.length ? pos : [[0, 0], [pr.w, pr.h]], W, H, [e + 22, e, e, e], 1800); v = v ? OMAP.clamp(m, [c[0] - W * v[2] / 2, c[1] - H * v[2] / 2, v[2]], W, H, near) : [...first]; draw(); };
+  size(); new ResizeObserver(size).observe(box); OMAP.live.add(paintSoon); document.fonts?.ready.then(paintSoon);
+  const set = n => { v = OMAP.clamp(m, n, W, H, near); }, zoom = (f, x = W / 2, y = H / 2) => { const s = OMAP.clamp(m, [v[0], v[1], v[2] / f], W, H, near)[2]; set([v[0] + x * (v[2] - s), v[1] + y * (v[2] - s), s]); paintSoon(); };
+  const glide = t => { t = OMAP.clamp(m, t, W, H, near); const a = [...v], t0 = performance.now(); (function f(n) { const k = Math.min(1, Math.max(0, (n - t0) / 280)), e = 1 - (1 - k) ** 3; v = a.map((x, i) => x + (t[i] - x) * e); draw(); if (k < 1 && svg.isConnected) requestAnimationFrame(f); })(t0); };
+  const pick = (id, from) => { const p = pins.find(x => x.id === id); if (!p || p === on) return; if (on) lbs.get(on.id).classList.remove('on'); on = p; const b = lbs.get(id); b.classList.add('on'); b.parentNode.appendChild(b); $$('.row', list).forEach(r => r.classList.toggle('on', r.dataset.id === id));
+    if (from === 'list') { if (p.a < 40 || p.b < 50 || p.a > W - 40 || p.b > H - 40) glide([p.x - W / 2 * v[2], p.y - H / 2 * v[2], v[2]]); else draw(); }
+    else { glide([p.x - W / 2 * v[2], p.y - H * .45 * v[2], v[2]]); pop.innerHTML = row(by.get(id)); pop.hidden = false; const s = list.closest('.mv-s'), r = $(`[data-id="${CSS.escape(id)}"]`, list); if (r && s.scrollHeight > s.clientHeight + 4) s.scrollTo({ top: r.offsetTop - s.offsetTop - 120, behavior: 'smooth' }); } };
   list.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') { const r = e.target.closest('[data-id]'); if (r) pick(r.dataset.id, 'list'); } }); list.addEventListener('focusin', e => { const r = e.target.closest('[data-id]'); if (r) pick(r.dataset.id, 'list'); });
   $('.mv-c', box).onclick = e => { const z = e.target.closest('[data-z]')?.dataset.z; if (z === '0') glide(first); else if (z) zoom(z > 0 ? 1.6 : .625); };
   box.addEventListener('wheel', e => { e.preventDefault(); const b = box.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0022), e.clientX - b.left, e.clientY - b.top); }, { passive: false });
   const pt = new Map(); let mv = 0, pd = 0;
   svg.addEventListener('pointerdown', e => { pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 1) mv = 0; pd = 0; });
   svg.addEventListener('pointermove', e => { const o = pt.get(e.pointerId); if (!o) return; pt.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pt.size === 1) { const dx = e.clientX - o[0], dy = e.clientY - o[1]; mv += Math.abs(dx) + Math.abs(dy); v[0] -= dx * v[2]; v[1] -= dy * v[2]; draw(); if (mv > 6 && !svg.hasPointerCapture(e.pointerId)) svg.setPointerCapture(e.pointerId); }
+    if (pt.size === 1) { const dx = e.clientX - o[0], dy = e.clientY - o[1]; mv += Math.abs(dx) + Math.abs(dy); set([v[0] - dx * v[2], v[1] - dy * v[2], v[2]]); paintSoon(); if (mv > 6 && !svg.hasPointerCapture(e.pointerId)) svg.setPointerCapture(e.pointerId); }
     else { const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = box.getBoundingClientRect(); if (pd) zoom(d / pd, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); pd = d; mv = 99; } });
   ['pointerup', 'pointercancel'].forEach(t => svg.addEventListener(t, e => { pt.delete(e.pointerId); pd = 0; }));
   svg.addEventListener('click', e => { const g = e.target.closest('.pin'); if (g && mv < 8) pick(g.dataset.id); });
-  svg.addEventListener('keydown', e => { const g = e.target.closest('.pin'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (g === on) location.hash = 'place-' + g.dataset.id; else pick(g.dataset.id); } });
+  svg.addEventListener('keydown', e => { const g = e.target.closest('.pin'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (g.dataset.id === on?.id) location.hash = 'place-' + g.dataset.id; else pick(g.dataset.id); } });
 }
 
 /* ───── 창·알림·공유 ───── */
