@@ -79,15 +79,28 @@ const biz = () => boot?.config?.business_info || {}, mail = () => biz().email ||
 const area = p => [p.gu, p.dong].filter(Boolean).join(' '), catName = c => c === 'cafe' ? '카페' : '빵집';
 const appHref = () => C.play ? `href="${esc(C.play)}" rel="noopener"` : 'href="#about-app"';
 const appBtn = () => C.play ? `<a class="btn dark" ${appHref()}>${ic('Download')}Google Play에서 받기</a>` : C.tester ? `<a class="btn dark" href="${esc(C.tester)}" target="_blank" rel="noopener">안드로이드 테스트 신청</a>` : '';
-const since = p => { const m = /^(\d{4})/.exec(p.since || ''); return m ? +m[1] : 9999; }, sinceT = p => since(p) < 9999 ? (/^\d{4}$/.test(p.since) ? p.since + '년부터' : /^\d{4}년대/.test(p.since) ? p.since + '부터' : since(p) + '년부터') : '';
+const yearOf = p => (/^\d{4}/.exec(p.since || '') || /^\d{4}/.exec(p.opened_on || '') || [])[0], since = p => +(yearOf(p) || 9999);
+/** 창업 연도가 확인된 곳은 "1983년 창업", 아니면 이 매장 영업신고 연도로 "2019년부터" */
+const sinceT = p => /^\d{4}년대/.test(p.since || '') ? p.since + ' 창업' : /^\d{4}/.test(p.since || '') ? p.since.slice(0, 4) + '년 창업' : p.opened_on ? p.opened_on.slice(0, 4) + '년부터' : '';
+const dateT = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일` : /^\d{4}$/.test(s) ? s + '년' : s || ''; };
 const scored = l => l.some(p => p.score != null);
 const DOW = '일월화수목금토';
 /** 오늘 영업 (한국 시간 기준) → [상태, 글] */
 function open(p) {
   const h = p.hours || {}, k = new Date(Date.now() + 9 * 36e5), d = k.getUTCDay(), n = k.getUTCHours() * 60 + k.getUTCMinutes(), t = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); return m ? Math.min(1440, m[1] * 60 + +m[2]) : null; };
-  if ((h.off || []).includes(d)) return ['off', '오늘 휴무']; const o = t(h.o), c = t(h.c); if (c == null) return ['', '영업시간 확인 필요'];
+  if (p.status === 'closed') return ['off', '폐업한 가게예요']; const td = onDay(h, d); if (!td) return ['off', '오늘 휴무'];
+  const [ho, hc] = td, o = t(ho), c = t(hc); if (c == null) return ['', '영업시간 확인 필요'];
   const on = o != null && c <= o ? n >= o || n < c : (o == null || n >= o) && n < c;
-  return on ? ['op', `영업 중 · ${h.c}에 닫아요`] : o != null && n < o ? ['', `영업 전 · ${h.o}에 열어요`] : ['', '영업 종료'];
+  return on ? ['op', `영업 중 · ${hc}에 닫아요`] : o != null && n < o ? ['', `영업 전 · ${ho}에 열어요`] : ['', '영업 종료'];
+}
+/** 그 요일의 [여는 시간, 닫는 시간]. 쉬는 날이면 null */
+function onDay(h, d) { if ((h.off || []).includes(d)) return null; const x = h.d && h.d[d]; return Array.isArray(x) && x.length === 2 ? x : [h.o, h.c]; }
+/** 요일별 영업시간을 시간이 같은 요일끼리: [["월–목", "10:00 – 20:00"], ["금–일", "10:00 – 21:00"]] */
+function week(h) {
+  if (!h.o && !h.c) return []; const W = [1, 2, 3, 4, 5, 6, 0], v = W.map(d => { const x = onDay(h, d); return x ? `${x[0] || '?'} – ${x[1] || '?'}` : '휴무'; });
+  if (v.every(x => x === v[0])) return [['매일', v[0]]]; const m = new Map(); v.forEach((x, i) => { if (!m.has(x)) m.set(x, []); m.get(x).push(i); });
+  return [...m].map(([t, ix]) => { const r = []; ix.forEach(i => { const l = r[r.length - 1]; if (l && l[l.length - 1] === i - 1) l.push(i); else r.push([i]); });
+    return [r.map(l => { const a = DOW[W[l[0]]], b = DOW[W[l[l.length - 1]]]; return l.length === 1 ? a : l.length === 2 ? a + ', ' + b : a + '–' + b; }).join(', '), t]; }).sort((a, b) => (a[1] === '휴무') - (b[1] === '휴무'));
 }
 
 /* ───── 조각 ───── */
@@ -230,18 +243,18 @@ const V = {
     const bare = p.score == null && !p.n_reviews, gal = ph.length ? `<div class="gal g${ph.length}">${ph.map((x, i) => `<button data-a="photo" data-v="${esc(file(x.b, x.x))}" data-c="${esc(x.c)}" aria-label="사진 ${i + 1} 크게 보기">${pcv(p, { pic: x, big: i === 0, eager: 1, credit: 1 })}</button>`).join('')}</div>`
       : bare ? '' : `<div class="nopic">${ic('Camera')}<p><b>아직 매장 사진이 없어요</b>다녀오셨다면 <a ${appHref()}>앱에서 평가</a>할 때 사진을 함께 올려 주세요. 사장님은 점주 센터에서 바로 넣을 수 있어요.</p></div>`;
     el.innerHTML = wrap(`<nav class="crumb" aria-label="위치"><a href="#rank">랭킹</a>${ic('ChevronRight')}<a href="#rank~${encodeURIComponent(p.gu || '')}">${esc(p.gu || '')}</a></nav>
-      <header class="ph-h"><div><h1>${esc(p.name)}</h1><p class="a">${esc(area(p))} · ${p.category === 'cafe' ? '카페' : '베이커리'}${p.since ? ` · ${esc(/^\d{4}$/.test(p.since) ? p.since + '년부터' : p.since)}` : ''}${p.partner ? '<span class="tag e">공식 입점</span>' : ''}${(p.awards || []).map(a => `<span class="tag c">${esc(a.year)} 어워드</span>`).join('')}</p></div>
+      <header class="ph-h"><div><h1>${esc(p.name)}</h1><p class="a">${esc(area(p))} · ${p.category === 'cafe' ? '카페' : '베이커리'}${sinceT(p) ? ` · ${esc(sinceT(p))}` : ''}${p.partner ? '<span class="tag e">공식 입점</span>' : ''}${(p.awards || []).map(a => `<span class="tag c">${esc(a.year)} 어워드</span>`).join('')}</p></div>
         <div class="big">${p.score != null ? `<span class="sc">${fmt(p.score)}</span><span>${stars(p.score)}<br><small>${p.ranked && p.rank_sido ? `${esc(p.sido)} ${p.rank_sido}위 · ` : ''}리뷰 ${p.n_reviews || 0}</small></span>` : p.n_reviews ? `<small>리뷰 ${p.n_reviews} · 3명부터 점수가 나와요</small>` : ''}</div></header>
       ${gal}
       <div class="body"><div>
         ${p.signature?.length ? `<section><h2>대표 메뉴</h2><p class="sig">${p.signature.map(s => `<span>${esc(s)}</span>`).join('')}</p></section>` : ''}
         ${p.description ? `<section><p style="font-size:18px;line-height:1.7">${esc(p.description)}</p>${p.tags?.length ? `<p class="chips" style="margin-top:16px;gap:6px">${p.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</p>` : ''}</section>` : ''}
         ${np.length ? `<section><h2>사장님 소식</h2>${np.map(x => `<div class="news"><span class="tag c">${{ fresh: '갓 나온 빵', soldout: '품절', notice: '공지', closed: '임시 휴무' }[x.kind] || '소식'}</span> ${esc(x.body)}${x.items?.length ? ` · ${x.items.map(esc).join(', ')}` : ''}</div>`).join('')}</section>` : ''}
-        ${bare ? `<section class="first"><h2>${ph.length ? '첫 평가를 기다리고 있어요' : '첫 평가와 사진을 기다리고 있어요'}</h2><p>3명이 방문을 인증하고 평가하면 점수가 나오고, 5건이 모이면 순위에 올라요.</p>${appBtn()}</section>` : `<section><h2>점수</h2>${p.score != null ? `<p class="h-p">종합 별점으로만 매겨요. <a class="u" href="#about" style="text-decoration:underline;text-underline-offset:3px">점수 기준</a></p><div class="pool"><div>전문가 평가 ${p.e_n || 0}명<b>${fmt(p.e_score)}</b></div><div>일반 평가 ${p.g_n || 0}명<b>${fmt(p.g_score)}</b></div></div>` : '<p class="h-p">3명이 방문을 인증하고 평가하면 점수가 나와요.</p>'}
+        ${p.status === 'closed' && bare ? '' : bare ? `<section class="first"><h2>${ph.length ? '첫 평가를 기다리고 있어요' : '첫 평가와 사진을 기다리고 있어요'}</h2><p>3명이 방문을 인증하고 평가하면 점수가 나오고, 5건이 모이면 순위에 올라요.</p>${appBtn()}</section>` : `<section><h2>점수</h2>${p.score != null ? `<p class="h-p">종합 별점으로만 매겨요. <a class="u" href="#about" style="text-decoration:underline;text-underline-offset:3px">점수 기준</a></p><div class="pool"><div>전문가 평가 ${p.e_n || 0}명<b>${fmt(p.e_score)}</b></div><div>일반 평가 ${p.g_n || 0}명<b>${fmt(p.g_score)}</b></div></div>` : '<p class="h-p">3명이 방문을 인증하고 평가하면 점수가 나와요.</p>'}
           ${sub.length ? `<h3 style="font-size:16px;margin:26px 0 0">부문별 별점 <span style="font-weight:500;color:var(--ink3)">참고용이라 점수에는 들어가지 않아요</span></h3><div class="bars" style="margin-top:14px">${sub.map(([k, l]) => { const v = p.sub_scores[k].score; return `<div>${l}<i style="--v:${Math.max(0, Math.min(100, (v - 1) * 25))}%"></i><b>${fmt(v)}</b></div>`; }).join('')}</div>` : ''}</section>`}
         ${mn.length ? `<section><h2>메뉴</h2>${mn.some(x => x.score != null) ? '<p class="h-p">메뉴마다 따로 매긴 점수예요</p>' : ''}<div class="mg" id="ml">${mn.slice(0, 8).map(x => itemRow(x, 0, 1)).join('')}</div>${mn.length > 8 ? `<p style="margin-top:18px"><button class="btn w" data-a="menus">메뉴 ${mn.length}개 모두 보기</button></p>` : ''}</section>` : ''}
         ${bare ? '' : `<section><h2>리뷰 ${p.n_reviews || 0}</h2><div class="chips" style="margin-top:12px">${chip(true, 'sort', '도움순', 'helpful')}${chip(false, 'sort', '최신순', 'latest')}</div><div id="rl" class="rlist">${sk(2, 120)}</div></section>`}</div>
-      <aside class="aside"><div class="dl"><div>${ic('Clock')}<p><span class="${os}">${ot}</span>${h.o || h.c ? `<small>${esc(h.o || '?')} – ${esc(h.c || '?')}${h.off?.length ? ` · ${h.off.map(i => DOW[i]).join('·')}요일 휴무` : ''}</small>` : ''}</p></div>${p.address ? `<div>${ic('MapPin')}<p>${esc(p.address)}<br><button data-a="copy" data-v="${esc(p.address)}">주소 복사</button></p></div>` : ''}${p.tel ? `<div>${ic('Phone')}<p><a href="tel:${esc(p.tel)}">${esc(p.tel)}</a></p></div>` : ''}${p.note ? `<div>${ic('Info')}<p>${esc(p.note)}</p></div>` : ''}</div>
+      <aside class="aside"><div class="dl"><div>${ic('Clock')}<p><span class="${os}">${ot}</span>${p.status === 'closed' || !week(h).length ? '' : `<small class="wk">${week(h).map(([d, t]) => `<b>${esc(d)}</b><span>${esc(t)}</span>`).join('')}</small>`}</p></div>${p.address ? `<div>${ic('MapPin')}<p>${esc(p.address)}<br><button data-a="copy" data-v="${esc(p.address)}">주소 복사</button></p></div>` : ''}${p.tel ? `<div>${ic('Phone')}<p><a href="tel:${esc(p.tel)}">${esc(p.tel)}</a></p></div>` : ''}${p.since || p.opened_on ? `<div>${ic('Store')}<p>${p.since ? esc(dateT(p.since)) + ' 창업' : esc(dateT(p.opened_on)) + ' 영업신고'}<small>${p.since && p.opened_on ? `이 매장 영업신고 ${esc(dateT(p.opened_on))}` : p.opened_on ? '행정안전부 인허가 기록이에요' : ''}</small></p></div>` : ''}${p.note || p.info_checked_at ? `<div>${ic('Info')}<p>${esc(p.note || '')}${p.info_checked_at ? `<small>${esc(dateT(p.info_checked_at))} 확인</small>` : ''}</p></div>` : ''}</div>
         <div class="bt"><a class="btn dark" href="${kTo(p)}" target="_blank" rel="noopener">${ic('Navigation')}카카오맵 길찾기</a><button class="btn" data-a="addc">${ic('Route')}코스에 담기</button><button class="btn" data-a="share">${ic('Share2')}공유하기</button></div>${bare ? '' : `<p class="hint" style="margin-top:16px">다녀오셨다면 <a ${appHref()}>앱에서 평가</a>해 주세요.</p>`}</aside></div>`);
     ctx.menus = mn; ctx.rv = { id: p.id, sort: 'helpful', off: 0 }; if (!bare) reviews(true);
   },
